@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🎓 EduNotas - Sistema de Gestión de Notas
+# 🎓 Sistema de Gestión de Notas
 
 ![Python](https://img.shields.io/badge/Python-3.9+-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![Flask](https://img.shields.io/badge/Flask-2.3.3-000000?style=for-the-badge&logo=flask&logoColor=white)
