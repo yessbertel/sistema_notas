@@ -12,9 +12,9 @@ Permite administrar estudiantes, asignaturas y calificaciones con una interfaz m
 
 [Características](#-características) •
 [Instalación](#-instalación) •
-[Uso](#-uso) •
+<!--[Uso](#-uso) •
 [API](#-api-endpoints) •
-[Contribuir](#-contribuir)
+[Contribuir](#-contribuir)-->
 
 ---
 
@@ -68,3 +68,33 @@ Verificar instalación:
 ```bash
 python --version
 pip --version
+```
+---
+
+## 🚀 Instalación
+
+### 1️⃣ Clonar y acceder al proyecto
+
+```bash
+git clone https://github.com/yessbertel/sistema_notas.git
+```
+
+### 2️⃣ Crear entorno virtual
+```bash
+python -m venv venv
+```
+### 3️⃣ Activar entorno virtual
+```bash
+venv\Scripts\activate
+source venv/bin/activate
+```
+### 4️⃣ Instalar dependencias
+```bash
+pip install -r requirements.txt
+```
+## 5️⃣ Ejecutar la aplicación
+```bash
+python app.py
+```
+## 6️⃣ Abrir en el navegador
+http://localhost:5000
