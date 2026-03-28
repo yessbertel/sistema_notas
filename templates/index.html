@@ -1,0 +1,140 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard - Sistema de Notas{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="dashboard">
+    <!-- Stats Cards -->
+    <div class="stats-grid">
+        <div class="stat-card stat-card-primary">
+            <div class="stat-icon">
+                <i class="fas fa-users"></i>
+            </div>
+            <div class="stat-info">
+                <h3>{{ total_estudiantes }}</h3>
+                <p>Estudiantes</p>
+            </div>
+        </div>
+        
+        <div class="stat-card stat-card-success">
+            <div class="stat-icon">
+                <i class="fas fa-book"></i>
+            </div>
+            <div class="stat-info">
+                <h3>{{ total_asignaturas }}</h3>
+                <p>Asignaturas</p>
+            </div>
+        </div>
+        
+        <div class="stat-card stat-card-warning">
+            <div class="stat-icon">
+                <i class="fas fa-clipboard-list"></i>
+            </div>
+            <div class="stat-info">
+                <h3>{{ total_notas }}</h3>
+                <p>Notas Registradas</p>
+            </div>
+        </div>
+        
+        <div class="stat-card stat-card-info">
+            <div class="stat-icon">
+                <i class="fas fa-chart-line"></i>
+            </div>
+            <div class="stat-info">
+                <h3>{{ promedio_general }}</h3>
+                <p>Promedio General</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts and Tables Row -->
+    <div class="dashboard-row">
+        <!-- Top Students -->
+        <div class="card">
+            <div class="card-header">
+                <h3><i class="fas fa-trophy"></i> Mejores Estudiantes</h3>
+            </div>
+            <div class="card-body">
+                {% if mejores_estudiantes %}
+                <div class="ranking-list">
+                    {% for estudiante in mejores_estudiantes %}
+                    <div class="ranking-item">
+                        <div class="ranking-position">
+                            <span class="position-badge position-{{ loop.index }}">{{ loop.index }}</span>
+                        </div>
+                        <div class="ranking-info">
+                            <h4>{{ estudiante.nombre }} {{ estudiante.apellido }}</h4>
+                            <p>{{ estudiante.email }}</p>
+                        </div>
+                        <div class="ranking-score">
+                            <span class="score {% if estudiante.calcular_promedio() >= 6 %}score-pass{% else %}score-fail{% endif %}">
+                                {{ estudiante.calcular_promedio() }}
+                            </span>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="empty-message">No hay estudiantes registrados</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Subjects Summary -->
+        <div class="card">
+            <div class="card-header">
+                <h3><i class="fas fa-book-open"></i> Resumen por Asignatura</h3>
+            </div>
+            <div class="card-body">
+                {% if asignaturas %}
+                <div class="subjects-list">
+                    {% for asignatura in asignaturas %}
+                    <div class="subject-item">
+                        <div class="subject-info">
+                            <h4>{{ asignatura.nombre }}</h4>
+                            <p>{{ asignatura.creditos }} créditos</p>
+                        </div>
+                        <div class="subject-stats">
+                            <div class="subject-stat">
+                                <span class="stat-value">{{ asignatura.calcular_promedio() }}</span>
+                                <span class="stat-label">Promedio</span>
+                            </div>
+                            <div class="subject-stat">
+                                <span class="stat-value">{{ asignatura.notas|length }}</span>
+                                <span class="stat-label">Notas</span>
+                            </div>
+                        </div>
+                        <div class="progress-bar">
+                            <div class="progress-fill" style="width: {{ (asignatura.calcular_promedio() / 10) * 100 }}%"></div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="empty-message">No hay asignaturas registradas</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="quick-actions">
+        <h3><i class="fas fa-bolt"></i> Acciones Rápidas</h3>
+        <div class="actions-grid">
+            <a href="{{ url_for('estudiantes_page') }}" class="action-card">
+                <i class="fas fa-user-plus"></i>
+                <span>Nuevo Estudiante</span>
+            </a>
+            <a href="{{ url_for('asignaturas_page') }}" class="action-card">
+                <i class="fas fa-book-medical"></i>
+                <span>Nueva Asignatura</span>
+            </a>
+            <a href="{{ url_for('notas_page') }}" class="action-card">
+                <i class="fas fa-plus-circle"></i>
+                <span>Registrar Nota</span>
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

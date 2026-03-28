@@ -1,0 +1,286 @@
+{% extends 'base.html' %}
+
+{% block title %}Notas - Sistema de Notas{% endblock %}
+{% block page_title %}Gestión de Notas{% endblock %}
+
+{% block content %}
+<div class="page-container">
+    <!-- Actions Bar -->
+    <div class="actions-bar">
+        <button class="btn btn-primary" onclick="abrirModalNota()">
+            <i class="fas fa-plus-circle"></i>
+            Nueva Nota
+        </button>
+        <div class="filters-row">
+            <select id="filterEstudiante" class="input-filter">
+                <option value="">Todos los estudiantes</option>
+                {% for estudiante in estudiantes %}
+                <option value="{{ estudiante.id }}">{{ estudiante.nombre }} {{ estudiante.apellido }}</option>
+                {% endfor %}
+            </select>
+            <select id="filterAsignatura" class="input-filter">
+                <option value="">Todas las asignaturas</option>
+                {% for asignatura in asignaturas %}
+                <option value="{{ asignatura.id }}">{{ asignatura.nombre }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    </div>
+
+    <!-- Notas Table -->
+    <div class="table-container">
+        <table class="data-table" id="notasTable">
+            <thead>
+                <tr>
+                    <th>Estudiante</th>
+                    <th>Asignatura</th>
+                    <th>Nota</th>
+                    <th>Estado</th>
+                    <th>Fecha</th>
+                    <th>Observaciones</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for nota in notas %}
+                <tr data-id="{{ nota.id }}" data-estudiante="{{ nota.estudiante_id }}" data-asignatura="{{ nota.asignatura_id }}">
+                    <td>
+                        <div class="cell-with-icon">
+                            <i class="fas fa-user"></i>
+                            {{ nota.estudiante.nombre }} {{ nota.estudiante.apellido }}
+                        </div>
+                    </td>
+                    <td>
+                        <div class="cell-with-icon">
+                            <i class="fas fa-book"></i>
+                            {{ nota.asignatura.nombre }}
+                        </div>
+                    </td>
+                    <td>
+                        <span class="nota-badge {% if nota.valor >= 6 %}nota-pass{% else %}nota-fail{% endif %}">
+                            {{ nota.valor }}
+                        </span>
+                    </td>
+                    <td>
+                        <span class="badge {% if nota.valor >= 6 %}badge-success{% else %}badge-danger{% endif %}">
+                            {{ 'Aprobado' if nota.valor >= 6 else 'Reprobado' }}
+                        </span>
+                    </td>
+                    <td>{{ nota.fecha.strftime('%d/%m/%Y') }}</td>
+                    <td>{{ nota.observaciones or '-' }}</td>
+                    <td>
+                        <div class="table-actions">
+                            <button class="btn-icon btn-edit" onclick="editarNota({{ nota.id }})" title="Editar">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button class="btn-icon btn-delete" onclick="eliminarNota({{ nota.id }})" title="Eliminar">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="7" class="empty-table">
+                        <div class="empty-state-inline">
+                            <i class="fas fa-clipboard-list"></i>
+                            <p>No hay notas registradas</p>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal Formulario Nota -->
+<div class="modal-overlay" id="modalNota">
+    <div class="modal">
+        <div class="modal-header">
+            <h3 id="modalNotaTitle">Nueva Nota</h3>
+            <button class="modal-close" onclick="cerrarModalNota()">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="modal-body">
+            <form id="formNota">
+                <input type="hidden" id="notaId">
+                <div class="form-group">
+                    <label for="selectEstudiante">Estudiante</label>
+                    <select id="selectEstudiante" name="estudiante_id" required>
+                        <option value="">Seleccione un estudiante</option>
+                        {% for estudiante in estudiantes %}
+                        <option value="{{ estudiante.id }}">{{ estudiante.nombre }} {{ estudiante.apellido }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="selectAsignatura">Asignatura</label>
+                    <select id="selectAsignatura" name="asignatura_id" required>
+                        <option value="">Seleccione una asignatura</option>
+                        {% for asignatura in asignaturas %}
+                        <option value="{{ asignatura.id }}">{{ asignatura.nombre }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="valorNota">Nota (0-10)</label>
+                    <input type="number" id="valorNota" name="valor" min="0" max="10" step="0.1" required placeholder="Ej: 8.5">
+                    <div class="nota-preview" id="notaPreview"></div>
+                </div>
+                <div class="form-group">
+                    <label for="observacionesNota">Observaciones</label>
+                    <textarea id="observacionesNota" name="observaciones" rows="3" placeholder="Observaciones opcionales..."></textarea>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" onclick="cerrarModalNota()">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let notaEditando = null;
+
+function abrirModalNota() {
+    notaEditando = null;
+    document.getElementById('modalNotaTitle').textContent = 'Nueva Nota';
+    document.getElementById('formNota').reset();
+    document.getElementById('notaId').value = '';
+    document.getElementById('notaPreview').innerHTML = '';
+    document.getElementById('modalNota').classList.add('active');
+}
+
+function cerrarModalNota() {
+    document.getElementById('modalNota').classList.remove('active');
+}
+
+// Preview de la nota
+document.getElementById('valorNota').addEventListener('input', function(e) {
+    const valor = parseFloat(e.target.value);
+    const preview = document.getElementById('notaPreview');
+    
+    if (isNaN(valor)) {
+        preview.innerHTML = '';
+        return;
+    }
+    
+    const estado = valor >= 6 ? 'Aprobado' : 'Reprobado';
+    const clase = valor >= 6 ? 'preview-pass' : 'preview-fail';
+    preview.innerHTML = `<span class="${clase}">${estado}</span>`;
+});
+
+async function editarNota(id) {
+    try {
+        const response = await fetch(`/api/notas`);
+        const notas = await response.json();
+        const nota = notas.find(n => n.id === id);
+        
+        if (!nota) {
+            showToast('Nota no encontrada', 'error');
+            return;
+        }
+        
+        notaEditando = id;
+        document.getElementById('modalNotaTitle').textContent = 'Editar Nota';
+        document.getElementById('notaId').value = id;
+        document.getElementById('selectEstudiante').value = nota.estudiante_id;
+        document.getElementById('selectAsignatura').value = nota.asignatura_id;
+        document.getElementById('valorNota').value = nota.valor;
+        document.getElementById('observacionesNota').value = nota.observaciones || '';
+        
+        // Trigger preview
+        document.getElementById('valorNota').dispatchEvent(new Event('input'));
+        
+        document.getElementById('modalNota').classList.add('active');
+    } catch (error) {
+        showToast('Error al cargar nota', 'error');
+    }
+}
+
+async function eliminarNota(id) {
+    if (!confirm('¿Está seguro de eliminar esta nota?')) {
+        return;
+    }
+    
+    try {
+        const response = await fetch(`/api/notas/${id}`, {
+            method: 'DELETE'
+        });
+        
+        if (response.ok) {
+            showToast('Nota eliminada correctamente', 'success');
+            setTimeout(() => location.reload(), 1000);
+        } else {
+            const error = await response.json();
+            showToast(error.error || 'Error al eliminar', 'error');
+        }
+    } catch (error) {
+        showToast('Error de conexión', 'error');
+    }
+}
+
+document.getElementById('formNota').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    const data = {
+        estudiante_id: parseInt(document.getElementById('selectEstudiante').value),
+        asignatura_id: parseInt(document.getElementById('selectAsignatura').value),
+        valor: parseFloat(document.getElementById('valorNota').value),
+        observaciones: document.getElementById('observacionesNota').value
+    };
+    
+    const url = notaEditando ? `/api/notas/${notaEditando}` : '/api/notas';
+    const method = notaEditando ? 'PUT' : 'POST';
+    
+    try {
+        const response = await fetch(url, {
+            method: method,
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(data)
+        });
+        
+        if (response.ok) {
+            showToast(notaEditando ? 'Nota actualizada' : 'Nota registrada', 'success');
+            cerrarModalNota();
+            setTimeout(() => location.reload(), 1000);
+        } else {
+            const error = await response.json();
+            showToast(error.error || 'Error al guardar', 'error');
+        }
+    } catch (error) {
+        showToast('Error de conexión', 'error');
+    }
+});
+
+// Filtros
+document.getElementById('filterEstudiante').addEventListener('change', filtrarNotas);
+document.getElementById('filterAsignatura').addEventListener('change', filtrarNotas);
+
+function filtrarNotas() {
+    const estudianteId = document.getElementById('filterEstudiante').value;
+    const asignaturaId = document.getElementById('filterAsignatura').value;
+    const rows = document.querySelectorAll('#notasTable tbody tr[data-id]');
+    
+    rows.forEach(row => {
+        let show = true;
+        
+        if (estudianteId && row.dataset.estudiante !== estudianteId) {
+            show = false;
+        }
+        if (asignaturaId && row.dataset.asignatura !== asignaturaId) {
+            show = false;
+        }
+        
+        row.style.display = show ? '' : 'none';
+    });
+}
+</script>
+{% endblock %}

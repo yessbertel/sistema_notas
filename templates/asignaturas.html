@@ -1,0 +1,205 @@
+{% extends 'base.html' %}
+
+{% block title %}Asignaturas - Sistema de Notas{% endblock %}
+{% block page_title %}Gestión de Asignaturas{% endblock %}
+
+{% block content %}
+<div class="page-container">
+    <!-- Actions Bar -->
+    <div class="actions-bar">
+        <button class="btn btn-primary" onclick="abrirModalAsignatura()">
+            <i class="fas fa-book-medical"></i>
+            Nueva Asignatura
+        </button>
+        <div class="filter-group">
+            <input type="text" id="filterAsignaturas" placeholder="Filtrar asignaturas..." class="input-filter">
+        </div>
+    </div>
+
+    <!-- Subjects Grid -->
+    <div class="cards-grid" id="asignaturasGrid">
+        {% for asignatura in asignaturas %}
+        <div class="subject-card" data-id="{{ asignatura.id }}">
+            <div class="subject-header">
+                <div class="subject-icon">
+                    <i class="fas fa-book"></i>
+                </div>
+                <div class="subject-credits">
+                    {{ asignatura.creditos }} créditos
+                </div>
+            </div>
+            <div class="subject-body">
+                <h3>{{ asignatura.nombre }}</h3>
+                <p class="subject-description">{{ asignatura.descripcion or 'Sin descripción' }}</p>
+            </div>
+            <div class="subject-footer">
+                <div class="subject-stat">
+                    <span class="stat-value {% if asignatura.calcular_promedio() >= 6 %}text-success{% else %}text-danger{% endif %}">
+                        {{ asignatura.calcular_promedio() }}
+                    </span>
+                    <span class="stat-label">Promedio</span>
+                </div>
+                <div class="subject-stat">
+                    <span class="stat-value">{{ asignatura.notas|length }}</span>
+                    <span class="stat-label">Notas</span>
+                </div>
+            </div>
+            <div class="subject-actions">
+                <button class="btn-icon btn-edit" onclick="editarAsignatura({{ asignatura.id }})" title="Editar">
+                    <i class="fas fa-edit"></i>
+                </button>
+                <button class="btn-icon btn-delete" onclick="eliminarAsignatura({{ asignatura.id }})" title="Eliminar">
+                    <i class="fas fa-trash"></i>
+                </button>
+            </div>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <i class="fas fa-book"></i>
+            <h3>No hay asignaturas registradas</h3>
+            <p>Comienza agregando tu primera asignatura</p>
+            <button class="btn btn-primary" onclick="abrirModalAsignatura()">
+                <i class="fas fa-book-medical"></i>
+                Agregar Asignatura
+            </button>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Modal Formulario Asignatura -->
+<div class="modal-overlay" id="modalAsignatura">
+    <div class="modal">
+        <div class="modal-header">
+            <h3 id="modalAsignaturaTitle">Nueva Asignatura</h3>
+            <button class="modal-close" onclick="cerrarModalAsignatura()">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="modal-body">
+            <form id="formAsignatura">
+                <input type="hidden" id="asignaturaId">
+                <div class="form-group">
+                    <label for="nombreAsignatura">Nombre de la Asignatura</label>
+                    <input type="text" id="nombreAsignatura" name="nombre" required placeholder="Ej: Matemáticas">
+                </div>
+                <div class="form-group">
+                    <label for="descripcion">Descripción</label>
+                    <textarea id="descripcion" name="descripcion" rows="3" placeholder="Descripción de la asignatura..."></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="creditos">Créditos</label>
+                    <input type="number" id="creditos" name="creditos" min="1" max="10" value="3">
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" onclick="cerrarModalAsignatura()">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let asignaturaEditando = null;
+
+function abrirModalAsignatura() {
+    asignaturaEditando = null;
+    document.getElementById('modalAsignaturaTitle').textContent = 'Nueva Asignatura';
+    document.getElementById('formAsignatura').reset();
+    document.getElementById('asignaturaId').value = '';
+    document.getElementById('creditos').value = 3;
+    document.getElementById('modalAsignatura').classList.add('active');
+}
+
+function cerrarModalAsignatura() {
+    document.getElementById('modalAsignatura').classList.remove('active');
+}
+
+async function editarAsignatura(id) {
+    try {
+        const response = await fetch(`/api/asignaturas/${id}`);
+        const asignatura = await response.json();
+        
+        asignaturaEditando = id;
+        document.getElementById('modalAsignaturaTitle').textContent = 'Editar Asignatura';
+        document.getElementById('asignaturaId').value = id;
+        document.getElementById('nombreAsignatura').value = asignatura.nombre;
+        document.getElementById('descripcion').value = asignatura.descripcion || '';
+        document.getElementById('creditos').value = asignatura.creditos;
+        
+        document.getElementById('modalAsignatura').classList.add('active');
+    } catch (error) {
+        showToast('Error al cargar asignatura', 'error');
+    }
+}
+
+async function eliminarAsignatura(id) {
+    if (!confirm('¿Está seguro de eliminar esta asignatura? Se eliminarán también todas las notas asociadas.')) {
+        return;
+    }
+    
+    try {
+        const response = await fetch(`/api/asignaturas/${id}`, {
+            method: 'DELETE'
+        });
+        
+        if (response.ok) {
+            showToast('Asignatura eliminada correctamente', 'success');
+            setTimeout(() => location.reload(), 1000);
+        } else {
+            const error = await response.json();
+            showToast(error.error || 'Error al eliminar', 'error');
+        }
+    } catch (error) {
+        showToast('Error de conexión', 'error');
+    }
+}
+
+document.getElementById('formAsignatura').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    const data = {
+        nombre: document.getElementById('nombreAsignatura').value,
+        descripcion: document.getElementById('descripcion').value,
+        creditos: parseInt(document.getElementById('creditos').value)
+    };
+    
+    const url = asignaturaEditando ? `/api/asignaturas/${asignaturaEditando}` : '/api/asignaturas';
+    const method = asignaturaEditando ? 'PUT' : 'POST';
+    
+    try {
+        const response = await fetch(url, {
+            method: method,
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(data)
+        });
+        
+        if (response.ok) {
+            showToast(asignaturaEditando ? 'Asignatura actualizada' : 'Asignatura creada', 'success');
+            cerrarModalAsignatura();
+            setTimeout(() => location.reload(), 1000);
+        } else {
+            const error = await response.json();
+            showToast(error.error || 'Error al guardar', 'error');
+        }
+    } catch (error) {
+        showToast('Error de conexión', 'error');
+    }
+});
+
+document.getElementById('filterAsignaturas').addEventListener('input', function(e) {
+    const filter = e.target.value.toLowerCase();
+    const cards = document.querySelectorAll('.subject-card');
+    
+    cards.forEach(card => {
+        const text = card.textContent.toLowerCase();
+        card.style.display = text.includes(filter) ? 'flex' : 'none';
+    });
+});
+</script>
+{% endblock %}

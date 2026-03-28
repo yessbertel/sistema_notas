@@ -1,0 +1,300 @@
+{% extends 'base.html' %}
+
+{% block title %}Estudiantes - Sistema de Notas{% endblock %}
+{% block page_title %}Gestión de Estudiantes{% endblock %}
+
+{% block content %}
+<div class="page-container">
+    <!-- Actions Bar -->
+    <div class="actions-bar">
+        <button class="btn btn-primary" onclick="abrirModalEstudiante()">
+            <i class="fas fa-user-plus"></i>
+            Nuevo Estudiante
+        </button>
+        <div class="filter-group">
+            <input type="text" id="filterEstudiantes" placeholder="Filtrar estudiantes..." class="input-filter">
+        </div>
+    </div>
+
+    <!-- Students Grid -->
+    <div class="cards-grid" id="estudiantesGrid">
+        {% for estudiante in estudiantes %}
+        <div class="student-card" data-id="{{ estudiante.id }}">
+            <div class="student-avatar">
+                <i class="fas fa-user-graduate"></i>
+            </div>
+            <div class="student-info">
+                <h3>{{ estudiante.nombre }} {{ estudiante.apellido }}</h3>
+                <p class="student-email">
+                    <i class="fas fa-envelope"></i>
+                    {{ estudiante.email }}
+                </p>
+                <p class="student-date">
+                    <i class="fas fa-calendar"></i>
+                    Registrado: {{ estudiante.fecha_registro.strftime('%d/%m/%Y') }}
+                </p>
+            </div>
+            <div class="student-stats">
+                <div class="stat-box">
+                    <span class="stat-number {% if estudiante.calcular_promedio() >= 6 %}text-success{% else %}text-danger{% endif %}">
+                        {{ estudiante.calcular_promedio() }}
+                    </span>
+                    <span class="stat-text">Promedio</span>
+                </div>
+                <div class="stat-box">
+                    <span class="stat-number">{{ estudiante.notas|length }}</span>
+                    <span class="stat-text">Notas</span>
+                </div>
+            </div>
+            <div class="student-actions">
+                <button class="btn-icon btn-view" onclick="verEstudiante({{ estudiante.id }})" title="Ver detalles">
+                    <i class="fas fa-eye"></i>
+                </button>
+                <button class="btn-icon btn-edit" onclick="editarEstudiante({{ estudiante.id }})" title="Editar">
+                    <i class="fas fa-edit"></i>
+                </button>
+                <button class="btn-icon btn-delete" onclick="eliminarEstudiante({{ estudiante.id }})" title="Eliminar">
+                    <i class="fas fa-trash"></i>
+                </button>
+            </div>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <i class="fas fa-users"></i>
+            <h3>No hay estudiantes registrados</h3>
+            <p>Comienza agregando tu primer estudiante</p>
+            <button class="btn btn-primary" onclick="abrirModalEstudiante()">
+                <i class="fas fa-user-plus"></i>
+                Agregar Estudiante
+            </button>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Modal Formulario Estudiante -->
+<div class="modal-overlay" id="modalEstudiante">
+    <div class="modal">
+        <div class="modal-header">
+            <h3 id="modalEstudianteTitle">Nuevo Estudiante</h3>
+            <button class="modal-close" onclick="cerrarModalEstudiante()">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="modal-body">
+            <form id="formEstudiante">
+                <input type="hidden" id="estudianteId">
+                <div class="form-group">
+                    <label for="nombre">Nombre</label>
+                    <input type="text" id="nombre" name="nombre" required placeholder="Ingrese el nombre">
+                </div>
+                <div class="form-group">
+                    <label for="apellido">Apellido</label>
+                    <input type="text" id="apellido" name="apellido" required placeholder="Ingrese el apellido">
+                </div>
+                <div class="form-group">
+                    <label for="email">Email</label>
+                    <input type="email" id="email" name="email" required placeholder="correo@ejemplo.com">
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" onclick="cerrarModalEstudiante()">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Detalle Estudiante -->
+<div class="modal-overlay" id="modalDetalleEstudiante">
+    <div class="modal modal-lg">
+        <div class="modal-header">
+            <h3 id="detalleEstudianteNombre">Detalle del Estudiante</h3>
+            <button class="modal-close" onclick="cerrarModalDetalle()">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="modal-body">
+            <div class="detail-content" id="detalleEstudianteContent">
+                <!-- Contenido dinámico -->
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Variables globales
+let estudianteEditando = null;
+
+// Abrir modal para nuevo estudiante
+function abrirModalEstudiante() {
+    estudianteEditando = null;
+    document.getElementById('modalEstudianteTitle').textContent = 'Nuevo Estudiante';
+    document.getElementById('formEstudiante').reset();
+    document.getElementById('estudianteId').value = '';
+    document.getElementById('modalEstudiante').classList.add('active');
+}
+
+// Cerrar modal
+function cerrarModalEstudiante() {
+    document.getElementById('modalEstudiante').classList.remove('active');
+}
+
+// Editar estudiante
+async function editarEstudiante(id) {
+    try {
+        const response = await fetch(`/api/estudiantes/${id}`);
+        const estudiante = await response.json();
+        
+        estudianteEditando = id;
+        document.getElementById('modalEstudianteTitle').textContent = 'Editar Estudiante';
+        document.getElementById('estudianteId').value = id;
+        document.getElementById('nombre').value = estudiante.nombre;
+        document.getElementById('apellido').value = estudiante.apellido;
+        document.getElementById('email').value = estudiante.email;
+        
+        document.getElementById('modalEstudiante').classList.add('active');
+    } catch (error) {
+        showToast('Error al cargar estudiante', 'error');
+    }
+}
+
+// Ver detalle del estudiante
+async function verEstudiante(id) {
+    try {
+        const response = await fetch(`/api/estudiantes/${id}`);
+        const estudiante = await response.json();
+        
+        document.getElementById('detalleEstudianteNombre').textContent = 
+            `${estudiante.nombre} ${estudiante.apellido}`;
+        
+        let notasHtml = '';
+        if (estudiante.notas && estudiante.notas.length > 0) {
+            notasHtml = `
+                <table class="detail-table">
+                    <thead>
+                        <tr>
+                            <th>Asignatura</th>
+                            <th>Nota</th>
+                            <th>Fecha</th>
+                            <th>Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${estudiante.notas.map(nota => `
+                            <tr>
+                                <td>${nota.asignatura_nombre}</td>
+                                <td><span class="badge ${nota.valor >= 6 ? 'badge-success' : 'badge-danger'}">${nota.valor}</span></td>
+                                <td>${nota.fecha}</td>
+                                <td><span class="badge ${nota.estado === 'Aprobado' ? 'badge-success' : 'badge-danger'}">${nota.estado}</span></td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        } else {
+            notasHtml = '<p class="empty-message">No hay notas registradas</p>';
+        }
+        
+        document.getElementById('detalleEstudianteContent').innerHTML = `
+            <div class="detail-header">
+                <div class="detail-avatar">
+                    <i class="fas fa-user-graduate"></i>
+                </div>
+                <div class="detail-info">
+                    <p><strong>Email:</strong> ${estudiante.email}</p>
+                    <p><strong>Fecha de Registro:</strong> ${estudiante.fecha_registro}</p>
+                    <p><strong>Promedio General:</strong> 
+                        <span class="badge ${estudiante.promedio >= 6 ? 'badge-success' : 'badge-danger'}">
+                            ${estudiante.promedio}
+                        </span>
+                    </p>
+                </div>
+            </div>
+            <h4>Historial de Notas</h4>
+            ${notasHtml}
+        `;
+        
+        document.getElementById('modalDetalleEstudiante').classList.add('active');
+    } catch (error) {
+        showToast('Error al cargar detalles', 'error');
+    }
+}
+
+// Cerrar modal de detalle
+function cerrarModalDetalle() {
+    document.getElementById('modalDetalleEstudiante').classList.remove('active');
+}
+
+// Eliminar estudiante
+async function eliminarEstudiante(id) {
+    if (!confirm('¿Está seguro de eliminar este estudiante? Se eliminarán también todas sus notas.')) {
+        return;
+    }
+    
+    try {
+        const response = await fetch(`/api/estudiantes/${id}`, {
+            method: 'DELETE'
+        });
+        
+        if (response.ok) {
+            showToast('Estudiante eliminado correctamente', 'success');
+            setTimeout(() => location.reload(), 1000);
+        } else {
+            const error = await response.json();
+            showToast(error.error || 'Error al eliminar', 'error');
+        }
+    } catch (error) {
+        showToast('Error de conexión', 'error');
+    }
+}
+
+// Manejar envío del formulario
+document.getElementById('formEstudiante').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    const data = {
+        nombre: document.getElementById('nombre').value,
+        apellido: document.getElementById('apellido').value,
+        email: document.getElementById('email').value
+    };
+    
+    const url = estudianteEditando ? `/api/estudiantes/${estudianteEditando}` : '/api/estudiantes';
+    const method = estudianteEditando ? 'PUT' : 'POST';
+    
+    try {
+        const response = await fetch(url, {
+            method: method,
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(data)
+        });
+        
+        if (response.ok) {
+            showToast(estudianteEditando ? 'Estudiante actualizado' : 'Estudiante creado', 'success');
+            cerrarModalEstudiante();
+            setTimeout(() => location.reload(), 1000);
+        } else {
+            const error = await response.json();
+            showToast(error.error || 'Error al guardar', 'error');
+        }
+    } catch (error) {
+        showToast('Error de conexión', 'error');
+    }
+});
+
+// Filtrar estudiantes
+document.getElementById('filterEstudiantes').addEventListener('input', function(e) {
+    const filter = e.target.value.toLowerCase();
+    const cards = document.querySelectorAll('.student-card');
+    
+    cards.forEach(card => {
+        const text = card.textContent.toLowerCase();
+        card.style.display = text.includes(filter) ? 'flex' : 'none';
+    });
+});
+</script>
+{% endblock %}
